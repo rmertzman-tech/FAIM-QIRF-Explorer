@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Explorer for the FAIM-QIRF Framework</title>
+    <!-- Chosen Palette: Calm Harmony (Warm Neutrals, Subtle Blues, Amber Accents) -->
+    <!-- Application Structure Plan: Based on the FAIM-QIRF paper, the application is restructured to guide users from the foundational concepts to interactive models and empirical evidence. 1) Introduction: Redesigned around the Personal Reality Framework (PRF), replacing the simpler BROA+ model. 2) Core Concepts: A new section explaining the Adaptive Temporal Coherence Function (ATCF) and Iterative Retrocausality. 3) Interactive Models: A new section featuring an ATCF Calculator and a "Coherent Evil" simulator, directly inspired by the paper's arguments. 4) AI Tools: A new section with Gemini-powered features for practical application, including a new PRF Coherence Coach. 5) Empirical Validation: A section showcasing the four domains of evidence with simple, illustrative interactions. 6) Conclusion: A final section summarizing the key takeaways for the user. This structure mirrors the paper's logical flow and transforms its key theoretical contributions into engaging, interactive experiences. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        .nav-link {
+            position: relative;
+            transition: color 0.3s ease;
+        }
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 2px;
+            bottom: -4px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #0369a1;
+            transition: width 0.3s ease;
+        }
+        .nav-link:hover::after, .nav-link.active::after {
+            width: 100%;
+        }
+        .prf-grid-item {
+            transition: all 0.2s ease-in-out;
+        }
+        .prf-grid-item:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+        .atcf-gauge-container {
+            position: relative;
+            width: 200px;
+            height: 100px;
+            overflow: hidden;
+        }
+        .atcf-gauge-arc {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            border: 20px solid #e5e7eb;
+            border-bottom-color: transparent;
+            border-left-color: transparent;
+            transform: rotate(-135deg);
+        }
+        .atcf-gauge-fill {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            border: 20px solid #0369a1;
+            border-bottom-color: transparent;
+            border-left-color: transparent;
+            transform: rotate(-135deg);
+            clip-path: polygon(50% 50%, 0% 0%, 100% 0%, 100% 100%, 0% 100%);
+            transition: transform 0.5s ease-in-out;
+        }
+        .atcf-gauge-text {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 2.25rem;
+            font-weight: bold;
+            color: #0369a1;
+        }
+        .simulation-dot {
+            transition: left 2.4s linear;
+        }
+        .sim-explanation {
+            transition: opacity 0.5s ease-in-out;
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border-left-color: #0369a1;
+            animation: spin 1s ease infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header id="header" class="bg-white/80 backdrop-blur-lg sticky top-0 z-50 shadow-sm">
+        <nav class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="text-xl font-bold text-slate-800">
+                FAIM-QIRF Explorer
+            </div>
+            <div class="hidden md:flex items-center space-x-8">
+                <a href="#intro" class="nav-link text-slate-600 hover:text-sky-700 font-medium">Introduction</a>
+                <a href="#concepts" class="nav-link text-slate-600 hover:text-sky-700 font-medium">Core Concepts</a>
+                <a href="#models" class="nav-link text-slate-600 hover:text-sky-700 font-medium">Interactive Models</a>
+                <a href="#ai-tools" class="nav-link text-slate-600 hover:text-sky-700 font-medium">AI Tools</a>
+                <a href="#validation" class="nav-link text-slate-600 hover:text-sky-700 font-medium">Empirical Validation</a>
+                <a href="#conclusion" class="nav-link text-slate-600 hover:text-sky-700 font-medium">Conclusion</a>
+            </div>
+            <button id="mobile-menu-button" class="md:hidden text-slate-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+            </button>
+        </nav>
+        <div id="mobile-menu" class="hidden md:hidden">
+            <a href="#intro" class="block py-2 px-6 text-slate-600 hover:bg-sky-50">Introduction</a>
+            <a href="#concepts" class="block py-2 px-6 text-slate-600 hover:bg-sky-50">Core Concepts</a>
+            <a href="#models" class="block py-2 px-6 text-slate-600 hover:bg-sky-50">Interactive Models</a>
+            <a href="#ai-tools" class="block py-2 px-6 text-slate-600 hover:bg-sky-50">AI Tools</a>
+            <a href="#validation" class="block py-2 px-6 text-slate-600 hover:bg-sky-50">Empirical Validation</a>
+            <a href="#conclusion" class="block py-2 px-6 text-slate-600 hover:bg-sky-50">Conclusion</a>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-6 py-8 md:py-16">
+
+        <section id="intro" class="text-center mb-24 scroll-mt-20">
+            <h1 class="text-4xl md:text-5xl font-bold text-slate-800 mb-4">The FAIM-QIRF Framework</h1>
+            <p class="text-lg text-slate-600 max-w-3xl mx-auto mb-12">
+                FAIM-QIRF (Feedback-based Adaptive Inference Models with Iterative Retrocausal Foundations) is an empirically grounded framework for understanding normative coordination. It bridges subjective experience and objective coordination by modeling agents through **Personal Reality Frameworks (PRFs)**.
+            </p>
+            <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200 max-w-5xl mx-auto">
+                <h3 class="text-2xl font-bold text-slate-800 mb-2">The Personal Reality Framework (PRF)</h3>
+                <p class="text-slate-600 mb-8">A PRF is the dynamic, multi-level architecture of an agent. It formalizes how agents maintain a coherent identity over time while adapting to their environment.</p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- BROA+ -->
+                    <div class="prf-grid-item bg-slate-50 p-6 rounded-lg border border-slate-200 col-span-1 md:col-span-3">
+                        <h4 class="font-bold text-lg text-slate-700">BROA+ Configuration</h4>
+                        <p class="text-sm text-slate-500 mb-4">The agent's current state of beliefs, rules, ontology, and authenticity criteria.</p>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                            <div class="bg-sky-100 p-4 rounded-md"><h5 class="font-semibold text-sky-800">Beliefs</h5></div>
+                            <div class="bg-amber-100 p-4 rounded-md"><h5 class="font-semibold text-amber-800">Rules</h5></div>
+                            <div class="bg-emerald-100 p-4 rounded-md"><h5 class="font-semibold text-emerald-800">Ontology</h5></div>
+                            <div class="bg-violet-100 p-4 rounded-md"><h5 class="font-semibold text-violet-800">Authenticity</h5></div>
+                        </div>
+                    </div>
+                    <!-- ATCF -->
+                    <div class="prf-grid-item bg-slate-50 p-6 rounded-lg border border-slate-200 md:col-span-2">
+                        <h4 class="font-bold text-lg text-slate-700">Adaptive Temporal Coherence Function (ATCF)</h4>
+                        <p class="text-sm text-slate-500">A function that measures the agent's ability to maintain a coherent identity over time. It is the engine of normative self-regulation.</p>
+                    </div>
+                    <!-- FOP -->
+                    <div class="prf-grid-item bg-slate-50 p-6 rounded-lg border border-slate-200">
+                        <h4 class="font-bold text-lg text-slate-700">Future-Oriented Projections (FOP)</h4>
+                        <p class="text-sm text-slate-500">The agent's representations of its own potential future, which create "retrocausal" constraints on present actions.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="concepts" class="mb-24 scroll-mt-20">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl md:text-4xl font-bold text-slate-800">Core Concepts</h2>
+                <p class="text-lg text-slate-600 max-w-3xl mx-auto mt-4">
+                    FAIM-QIRF introduces two key concepts to explain how normativity works without relying on abstract moral facts.
+                </p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200">
+                    <h3 class="text-2xl font-bold text-slate-800 mb-4">The ATCF: An Engine for Norms</h3>
+                    <p class="text-slate-600 mb-4">The **Adaptive Temporal Coherence Function (ATCF)** is how FAIM-QIRF solves the is-ought problem. Norms aren't derived from facts about the world, but "bootstrap" from the practical necessity of being a coherent agent over time. An agent must maintain coherence to function. The "ought" is the set of constraints required to maintain that coherence.</p>
+                    <p class="text-slate-600">The ATCF quantifies this by measuring how well an agent integrates its past, present, and future self.</p>
+                </div>
+                <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200">
+                    <h3 class="text-2xl font-bold text-slate-800 mb-4">Iterative Retrocausality</h3>
+                    <p class="text-slate-600 mb-4">This is not about physical, backward-in-time causation. In FAIM-QIRF, "retrocausality" refers to a psychological process: an agent's **projected future identity** creates **present constraints** on its actions.</p>
+                    <p class="text-slate-600">For example, if you project a future self that is a "trusted friend," that projection "reaches back" and makes actions that betray trust inconsistent and "wrong" for you now. This is how future goals shape present norms.</p>
+                </div>
+            </div>
+        </section>
+        
+        <section id="models" class="mb-24 scroll-mt-20">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl md:text-4xl font-bold text-slate-800">Interactive Models</h2>
+                <p class="text-lg text-slate-600 max-w-3xl mx-auto mt-4">
+                    Explore the core mechanics of the FAIM-QIRF framework through these interactive models.
+                </p>
+            </div>
+
+            <!-- ATCF Calculator -->
+            <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200 mb-16">
+                <h3 class="text-2xl font-bold text-slate-800 text-center mb-2">ATCF Calculator & PRF Profiler</h3>
+                <p class="text-slate-600 max-w-3xl mx-auto text-center mb-8">Adjust the sliders to see how different components contribute to an agent's overall temporal coherence. Then, generate a narrative profile to see what a person with that specific ATCF balance might be like.</p>
+                <div class="flex flex-col md:flex-row gap-8 items-center">
+                    <div class="flex-grow w-full space-y-6">
+                        <!-- Sliders -->
+                        <div>
+                            <label for="historical-continuity" class="font-semibold text-slate-700">Historical Continuity</label>
+                            <p class="text-sm text-slate-500">Alignment with past identity and experiences.</p>
+                            <input id="historical-continuity" type="range" min="0" max="1" value="0.7" step="0.01" class="w-full">
+                        </div>
+                        <div>
+                            <label for="present-integration" class="font-semibold text-slate-700">Present Integration</label>
+                            <p class="text-sm text-slate-500">Coherence of current beliefs, feelings, and actions.</p>
+                            <input id="present-integration" type="range" min="0" max="1" value="0.7" step="0.01" class="w-full">
+                        </div>
+                        <div>
+                            <label for="prospective-coherence" class="font-semibold text-slate-700">Prospective Coherence</label>
+                            <p class="text-sm text-slate-500">Alignment with future goals and projections.</p>
+                            <input id="prospective-coherence" type="range" min="0" max="1" value="0.7" step="0.01" class="w-full">
+                        </div>
+                        <div>
+                            <label for="meta-constructor" class="font-semibold text-slate-700">Meta-Constructor Capacity</label>
+                            <p class="text-sm text-slate-500">Ability to self-modify and adapt the PRF itself.</p>
+                            <input id="meta-constructor" type="range" min="0" max="1" value="0.7" step="0.01" class="w-full">
+                        </div>
+                    </div>
+                    <div class="flex-shrink-0">
+                        <!-- Gauge -->
+                        <div class="atcf-gauge-container mx-auto">
+                            <div class="atcf-gauge-arc"></div>
+                            <div id="atcf-gauge-fill" class="atcf-gauge-fill"></div>
+                            <div id="atcf-gauge-text" class="atcf-gauge-text">70</div>
+                        </div>
+                        <div class="text-center font-bold text-xl text-slate-700 mt-2">ATCF Score</div>
+                    </div>
+                </div>
+                <div class="mt-8 text-center">
+                    <button id="generate-prf-profile-btn" class="bg-emerald-600 text-white font-bold py-3 px-6 rounded-md hover:bg-emerald-700 transition-colors">Generate PRF Profile</button>
+                </div>
+                <div id="prf-profile-output" class="mt-4 bg-slate-50 p-4 rounded-md min-h-[8rem] text-slate-700 whitespace-pre-wrap border border-slate-200 hidden">
+                    Your generated PRF profile will appear here.
+                </div>
+            </div>
+
+            <!-- Coherent Evil Simulator -->
+            <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200">
+                <h3 class="text-2xl font-bold text-slate-800 text-center mb-2">The "Coherent Evil" Simulation</h3>
+                <p class="text-slate-600 max-w-3xl mx-auto text-center mb-8">This simulation shows why sustained malevolence is self-defeating. While an agent can be *internally consistent* in following a malevolent plan, doing so destroys its *temporal coherence*—its ability to function as an agent over time.</p>
+                <div class="text-center mb-8">
+                    <button id="run-evil-sim" class="bg-rose-600 text-white font-bold py-3 px-6 rounded-md hover:bg-rose-700 transition-colors">Run Simulation</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-6 items-center">
+                    <!-- Agent Paths -->
+                    <div class="md:col-span-2">
+                        <h4 class="font-semibold text-center mb-2">Agent Path</h4>
+                        <div class="relative h-24 bg-slate-50 rounded-lg p-4 border border-slate-200">
+                             <div id="coherent-dot" class="simulation-dot absolute w-4 h-4 bg-green-500 rounded-full" style="top: 1rem; left: 10%;"></div>
+                             <div id="evil-dot" class="simulation-dot absolute w-4 h-4 bg-rose-500 rounded-full" style="top: 3.5rem; left: 10%;"></div>
+                        </div>
+                         <div class="mt-2">
+                            <div class="flex items-center"><div class="w-3 h-3 bg-green-500 rounded-full mr-2"></div><span class="text-sm">Cooperative Agent</span></div>
+                            <div class="flex items-center"><div class="w-3 h-3 bg-rose-500 rounded-full mr-2"></div><span class="text-sm">Malevolent Agent</span></div>
+                        </div>
+                    </div>
+                    <!-- ATCF Graph -->
+                    <div class="md:col-span-3">
+                        <h4 class="font-semibold text-center mb-2">ATCF Score Over Time</h4>
+                        <div class="relative h-40">
+                            <canvas id="atcf-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <!-- Explanation Box -->
+                <div id="evil-sim-explanation" class="sim-explanation hidden opacity-0 mt-6 bg-sky-50 p-4 rounded-lg border border-sky-200 text-slate-600">
+                    <!-- Content will be injected by JavaScript -->
+                </div>
+            </div>
+        </section>
+
+        <section id="ai-tools" class="mb-24 scroll-mt-20">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl md:text-4xl font-bold text-slate-800">✨ AI-Powered Tools ✨</h2>
+                <p class="text-lg text-slate-600 max-w-3xl mx-auto mt-4">
+                    Apply the FAIM-QIRF framework to your own experiences with these tools powered by the Gemini API.
+                </p>
+            </div>
+            
+            <!-- PRF Coherence Coach -->
+            <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200 mb-16">
+                <h3 class="text-2xl font-bold text-slate-800 text-center mb-2">🌱 PRF Coherence Coach</h3>
+                <p class="text-slate-600 max-w-3xl mx-auto text-center mb-8">
+                    Paste your developed PRF (your beliefs, rules, commitments, etc.) into the box below. The AI will provide an estimated ATCF score, a rationale for its analysis, and targeted questions to help you identify areas of incoherence and cultivate greater personal alignment.
+                </p>
+                <div class="flex flex-col gap-4">
+                    <textarea id="coach-input" rows="10" placeholder="Paste your full PRF here, including your beliefs, rules, ontological commitments, and authenticity criteria..." class="w-full p-3 border rounded-md focus:ring-2 focus:ring-sky-500"></textarea>
+                    <button id="analyze-coherence-btn" class="bg-sky-700 text-white font-bold py-3 px-6 rounded-md hover:bg-sky-800 transition-colors w-full md:w-auto self-center">Analyze My Coherence</button>
+                    <div id="coach-output" class="bg-slate-50 p-4 rounded-md min-h-[10rem] text-slate-700 whitespace-pre-wrap border border-slate-200 hidden">
+                        Your personalized coherence report will appear here.
+                    </div>
+                </div>
+            </div>
+
+            <!-- PRF Analyzer -->
+            <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200 mb-16">
+                <h3 class="text-2xl font-bold text-slate-800 text-center mb-2">🧠 PRF Analyzer</h3>
+                <p class="text-slate-600 max-w-3xl mx-auto text-center mb-8">
+                    Describe a personal or professional dilemma. The AI will analyze your text to provide a tentative model of your Personal Reality Framework (PRF).
+                    <br><em class="text-sm text-slate-500 mt-2 block">Note: The goal here is not to get a perfectly accurate model, but to practice the skill of "charitable formalism"—modeling a person's internal state based on a problem they express. This is a key skill for empathy, self-reflection, and coordination.</em>
+                </p>
+                <div class="flex flex-col gap-4">
+                    <textarea id="prf-input" rows="5" placeholder="e.g., 'I'm struggling with whether to take a safe, high-paying job or pursue my passion for art, which is risky...'" class="w-full p-3 border rounded-md focus:ring-2 focus:ring-sky-500"></textarea>
+                    <button id="analyze-prf-btn" class="bg-sky-700 text-white font-bold py-3 px-6 rounded-md hover:bg-sky-800 transition-colors w-full md:w-auto self-center">Analyze My Dilemma</button>
+                    <div id="prf-output" class="bg-slate-50 p-4 rounded-md min-h-[10rem] text-slate-700 whitespace-pre-wrap border border-slate-200">
+                        Your PRF analysis will appear here.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ethical Scenario Generator -->
+            <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200">
+                <h3 class="text-2xl font-bold text-slate-800 text-center mb-2">🎲 Ethical Scenario Generator</h3>
+                <p class="text-slate-600 max-w-3xl mx-auto text-center mb-8">Enter a core concept from the framework to generate a novel ethical dilemma. This helps test your understanding of the framework's nuances in new contexts.</p>
+                <div class="flex flex-col md:flex-row items-center gap-4">
+                    <input id="scenario-concept-input" type="text" placeholder="e.g., 'A conflict between Vertical and Horizontal Integration'" class="flex-1 w-full p-3 border rounded-md focus:ring-2 focus:ring-sky-500">
+                    <button id="generate-scenario-btn" class="bg-sky-700 text-white font-bold py-3 px-6 rounded-md hover:bg-sky-800 transition-colors w-full md:w-auto">Generate Scenario</button>
+                </div>
+                <div id="scenario-output" class="mt-4 bg-slate-50 p-4 rounded-md min-h-[10rem] text-slate-700 whitespace-pre-wrap border border-slate-200">
+                    Your generated scenario will appear here.
+                </div>
+            </div>
+        </section>
+
+        <section id="validation" class="mb-24 scroll-mt-20">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl md:text-4xl font-bold text-slate-800">Empirical Validation</h2>
+                <p class="text-lg text-slate-600 max-w-3xl mx-auto mt-4">
+                    FAIM-QIRF is grounded in convergent evidence from four distinct research domains.
+                </p>
+                <p class="text-slate-600 max-w-3xl mx-auto mt-4 italic">
+                    Note: The interactive simulations below focus on research that applies directly to phenomenological human agent experience. The Bioelectric and Consciousness Neuroscience research provides the essential laboratory evidence that underpins our ability to have these experiences.
+                </p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Psychedelic Research -->
+                <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200">
+                    <h3 class="text-xl font-bold text-slate-800 mb-2">1. Psychedelic Research</h3>
+                    <p class="text-slate-600 mb-4">Studies show that psychedelics can radically reorganize a person's beliefs (PRF) while their ability to coordinate with others remains intact. This supports the idea that coordination depends on shared **capabilities**, not shared content.</p>
+                    <button class="w-full text-center py-2 px-4 bg-sky-100 text-sky-800 font-semibold rounded-md hover:bg-sky-200 transition" id="run-rebus-sim">Simulate PRF Reorganization</button>
+                    <p id="rebus-output" class="mt-4 text-center text-slate-700 font-medium h-8"></p>
+                </div>
+                <!-- Bioelectric Signaling -->
+                <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200">
+                    <h3 class="text-xl font-bold text-slate-800 mb-2">2. Bioelectric Signaling</h3>
+                    <p class="text-slate-600 mb-4">At a biological level, cells use bioelectric patterns to coordinate and form complex structures. This demonstrates that the core principles of information architecture and coherence are not limited to minds, but operate across scales.</p>
+                </div>
+                <!-- Consciousness Neuroscience -->
+                <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200">
+                    <h3 class="text-xl font-bold text-slate-800 mb-2">3. Consciousness Neuroscience</h3>
+                    <p class="text-slate-600 mb-4">Brain imaging shows that our sense of a unified self is created by integrating information across multiple timescales, from milliseconds to years. This provides a neural basis for the temporal coherence functions measured by the ATCF.</p>
+                </div>
+                <!-- Entertainment Media -->
+                <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200">
+                    <h3 class="text-xl font-bold text-slate-800 mb-2">4. Large-Scale Gaming</h3>
+                    <p class="text-slate-600 mb-4">Studies of multicultural esports teams show that diversity improves coordination when players adopt a shared "gamer identity." This validates the principle of **functional equivalence**: different backgrounds can lead to the same coordination goals.</p>
+                    <button class="w-full text-center py-2 px-4 bg-amber-100 text-amber-800 font-semibold rounded-md hover:bg-amber-200 transition" id="run-gaming-sim">Simulate Gamer Identity</button>
+                    <p id="gaming-output" class="mt-4 text-center text-slate-700 font-medium h-8"></p>
+                </div>
+            </div>
+        </section>
+
+        <section id="conclusion" class="text-center scroll-mt-20">
+            <div class="bg-white p-8 rounded-xl shadow-lg border border-slate-200 max-w-4xl mx-auto">
+                <h2 class="text-3xl md:text-4xl font-bold text-slate-800 mb-4">Your Journey & Key Takeaways</h2>
+                <p class="text-lg text-slate-600 max-w-3xl mx-auto mb-8">
+                    By exploring this framework, you've moved from abstract philosophical questions to practical, empowering tools for understanding yourself and others. The core idea is that normativity isn't a set of external rules to be followed, but an internal skill to be developed.
+                </p>
+                <div class="space-y-4 text-left">
+                    <div class="bg-sky-50 p-4 rounded-lg">
+                        <h4 class="font-bold text-sky-800">💡 You can model your own thinking.</h4>
+                        <p class="text-sky-700 text-sm">The PRF gives you a language to map out your own beliefs, rules, and commitments, especially when you feel conflicted.</p>
+                    </div>
+                    <div class="bg-emerald-50 p-4 rounded-lg">
+                        <h4 class="font-bold text-emerald-800">💡 Coherence is a measurable, practical skill.</h4>
+                        <p class="text-emerald-700 text-sm">The ATCF shows that being a "good" or effective agent is about maintaining coherence over time—a skill you can understand and cultivate.</p>
+                    </div>
+                    <div class="bg-amber-50 p-4 rounded-lg">
+                        <h4 class="font-bold text-amber-800">💡 You have new tools to analyze and coordinate.</h4>
+                        <p class="text-amber-700 text-sm">The AI-powered tools allow you to apply this framework directly to your own life, transforming theory into a practical guide for self-reflection and better coordination with others.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-slate-100 border-t border-slate-200 mt-16">
+        <div class="container mx-auto px-6 py-8 text-center text-slate-500">
+            <p>Interactive application based on the research paper "FAIM-QIRF: An Empirically Grounded Framework for Cross-Scale Normative Coordination."</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const app = {
+                atcfChartInstance: null,
+
+                init() {
+                    this.setupNavigation();
+                    this.setupAtcfCalculator();
+                    this.setupEvilSimulator();
+                    this.setupAITools();
+                    this.setupValidationSims();
+                },
+
+                setupNavigation() {
+                    const mobileMenuButton = document.getElementById('mobile-menu-button');
+                    const mobileMenu = document.getElementById('mobile-menu');
+                    mobileMenuButton.addEventListener('click', () => {
+                        mobileMenu.classList.toggle('hidden');
+                    });
+                    
+                    const navLinks = document.querySelectorAll('.nav-link, #mobile-menu a');
+                    const sections = document.querySelectorAll('section');
+                    let isScrolling = false;
+
+                    const setActiveLink = (targetId) => {
+                        document.querySelectorAll('.nav-link').forEach(link => {
+                            link.classList.remove('active');
+                            if (link.getAttribute('href') === `#${targetId}`) {
+                                link.classList.add('active');
+                            }
+                        });
+                    };
+
+                    const observer = new IntersectionObserver((entries) => {
+                        if (isScrolling) return;
+                        entries.forEach(entry => {
+                            if (entry.isIntersecting) {
+                                setActiveLink(entry.target.id);
+                            }
+                        });
+                    }, { rootMargin: '-50% 0px -50% 0px' });
+
+                    sections.forEach(section => observer.observe(section));
+
+                    navLinks.forEach(link => {
+                        link.addEventListener('click', (e) => {
+                            e.preventDefault();
+                            const targetId = link.getAttribute('href').substring(1);
+                            const targetElement = document.getElementById(targetId);
+
+                            if (targetElement) {
+                                setActiveLink(targetId);
+                                isScrolling = true;
+                                targetElement.scrollIntoView({ behavior: 'smooth' });
+                                setTimeout(() => { isScrolling = false; }, 1000); 
+                            }
+                            
+                            if (!mobileMenu.classList.contains('hidden')) {
+                                mobileMenu.classList.add('hidden');
+                            }
+                        });
+                    });
+                },
+
+                setupAtcfCalculator() {
+                    const sliders = {
+                        hc: document.getElementById('historical-continuity'),
+                        pi: document.getElementById('present-integration'),
+                        pc: document.getElementById('prospective-coherence'),
+                        mc: document.getElementById('meta-constructor'),
+                    };
+                    const gaugeFill = document.getElementById('atcf-gauge-fill');
+                    const gaugeText = document.getElementById('atcf-gauge-text');
+                    const profileButton = document.getElementById('generate-prf-profile-btn');
+                    const profileOutput = document.getElementById('prf-profile-output');
+
+                    const weights = { hc: 0.25, pi: 0.25, pc: 0.25, mc: 0.25 };
+
+                    const updateGauge = () => {
+                        const values = {
+                            hc: parseFloat(sliders.hc.value),
+                            pi: parseFloat(sliders.pi.value),
+                            pc: parseFloat(sliders.pc.value),
+                            mc: parseFloat(sliders.mc.value),
+                        };
+
+                        const atcfScore = (values.hc * weights.hc) + (values.pi * weights.pi) + (values.pc * weights.pc) + (values.mc * weights.mc);
+                        const percentage = Math.round(atcfScore * 100);
+                        const rotation = -135 + (percentage * 1.8);
+
+                        gaugeText.textContent = percentage;
+                        gaugeFill.style.transform = `rotate(${rotation}deg)`;
+                    };
+
+                    Object.values(sliders).forEach(slider => {
+                        slider.addEventListener('input', updateGauge);
+                    });
+                    
+                    profileButton.addEventListener('click', () => {
+                        profileOutput.classList.remove('hidden');
+                        const values = {
+                            hc: parseFloat(sliders.hc.value),
+                            pi: parseFloat(sliders.pi.value),
+                            pc: parseFloat(sliders.pc.value),
+                            mc: parseFloat(sliders.mc.value),
+                        };
+                        
+                        const describe = (v) => {
+                            if (v < 0.33) return 'low';
+                            if (v < 0.66) return 'medium';
+                            return 'high';
+                        };
+
+                        const prompt = `You are an expert in the FAIM-QIRF philosophical framework. Generate a short, narrative "PRF Profile" for an agent with the following ATCF component scores:
+- Historical Continuity: ${describe(values.hc)} (${(values.hc*100).toFixed(0)}%)
+- Present Integration: ${describe(values.pi)} (${(values.pi*100).toFixed(0)}%)
+- Prospective Coherence: ${describe(values.pc)} (${(values.pc*100).toFixed(0)}%)
+- Meta-Constructor Capacity: ${describe(values.mc)} (${(values.mc*100).toFixed(0)}%)
+
+Describe what this person might be like, the kinds of conflicts they might face, and their general approach to life. Keep the profile to one paragraph.`;
+
+                        this.callGeminiApi(prompt, profileOutput, profileButton);
+                    });
+
+                    updateGauge();
+                },
+
+                setupEvilSimulator() {
+                    const button = document.getElementById('run-evil-sim');
+                    const coherentDot = document.getElementById('coherent-dot');
+                    const evilDot = document.getElementById('evil-dot');
+                    const explanationBox = document.getElementById('evil-sim-explanation');
+                    const chartCanvas = document.getElementById('atcf-chart');
+
+                    const createChart = () => {
+                        if (this.atcfChartInstance) {
+                            this.atcfChartInstance.destroy();
+                        }
+                        this.atcfChartInstance = new Chart(chartCanvas, {
+                            type: 'line',
+                            data: {
+                                labels: ['T0', 'T1', 'T2', 'T3'],
+                                datasets: [
+                                    {
+                                        label: 'Cooperative ATCF',
+                                        data: [],
+                                        borderColor: '#22c55e',
+                                        backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                                        fill: true,
+                                        tension: 0.1
+                                    },
+                                    {
+                                        label: 'Malevolent ATCF',
+                                        data: [],
+                                        borderColor: '#f43f5e',
+                                        backgroundColor: 'rgba(244, 63, 94, 0.1)',
+                                        fill: true,
+                                        tension: 0.4
+                                    }
+                                ]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        max: 1.0,
+                                        title: { display: true, text: 'ATCF Score' }
+                                    },
+                                    x: {
+                                        title: { display: true, text: 'Time' }
+                                    }
+                                },
+                                plugins: {
+                                    legend: { display: false }
+                                }
+                            }
+                        });
+                    };
+                    
+                    createChart();
+
+                    button.addEventListener('click', () => {
+                        button.disabled = true;
+                        explanationBox.classList.add('hidden');
+                        explanationBox.classList.add('opacity-0');
+                        
+                        coherentDot.style.left = '10%';
+                        evilDot.style.left = '10%';
+
+                        createChart();
+                        const chart = this.atcfChartInstance;
+                        const cooperativeData = [0.9, 0.9, 0.9, 0.9];
+                        const malevolentData = [0.9, 0.6, 0.3, 0.1];
+                        
+                        setTimeout(() => {
+                            coherentDot.style.left = '90%';
+                            evilDot.style.left = '90%';
+                        }, 100);
+
+                        let step = 0;
+                        const interval = setInterval(() => {
+                            if (step < 4) {
+                                chart.data.datasets[0].data.push(cooperativeData[step]);
+                                chart.data.datasets[1].data.push(malevolentData[step]);
+                                chart.update();
+                                step++;
+                            } else {
+                                clearInterval(interval);
+                                button.disabled = false;
+                                explanationBox.innerHTML = `
+                                    <h4 class="font-bold text-slate-700 mb-2">What does this mean?</h4>
+                                    <p class="mb-2">This simulation shows the difference between <strong class="text-sky-700">internal consistency</strong> (following a plan) and <strong class="text-sky-700">temporal coherence</strong> (remaining a viable agent over time).</p>
+                                    <ul class="list-disc list-inside space-y-1 text-sm">
+                                        <li><strong>Both agents follow their plans:</strong> Their paths are straight, showing they are internally consistent.</li>
+                                        <li>The <strong>Cooperative Agent's</strong> ATCF score stays high because its actions are sustainable and support coordination.</li>
+                                        <li>The <strong>Malevolent Agent's</strong> ATCF score collapses. Even though it follows its plan perfectly, its actions (deceit, betrayal) destroy its ability to coordinate with others and maintain a stable identity, causing a catastrophic loss of temporal coherence.</li>
+                                    </ul>
+                                `;
+                                explanationBox.classList.remove('hidden');
+                                setTimeout(() => explanationBox.classList.remove('opacity-0'), 50);
+                            }
+                        }, 600);
+                    });
+                },
+
+                async callGeminiApi(prompt, outputElement, buttonElement) {
+                    const originalButtonText = buttonElement.innerHTML;
+                    buttonElement.disabled = true;
+                    buttonElement.innerHTML = '<div class="spinner mx-auto"></div>';
+                    outputElement.textContent = 'Analyzing...';
+
+                    const apiKey = ""; 
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                    const payload = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
+
+                    try {
+                        let response;
+                        for (let i = 0; i < 3; i++) { // Retry logic
+                            response = await fetch(apiUrl, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(payload)
+                            });
+                            if (response.ok) break;
+                            if (response.status !== 429) break;
+                            await new Promise(res => setTimeout(res, 1000 * Math.pow(2, i)));
+                        }
+
+                        if (!response.ok) {
+                            throw new Error(`API call failed with status: ${response.status}`);
+                        }
+
+                        const result = await response.json();
+                        if (result.candidates && result.candidates[0].content.parts[0].text) {
+                            outputElement.textContent = result.candidates[0].content.parts[0].text;
+                        } else {
+                            outputElement.textContent = 'Could not get a valid response from the AI. Please try again.';
+                        }
+                    } catch (error) {
+                        console.error("Gemini API call failed:", error);
+                        outputElement.textContent = 'An error occurred. Please check the console and try again.';
+                    } finally {
+                        buttonElement.disabled = false;
+                        buttonElement.innerHTML = originalButtonText;
+                    }
+                },
+
+                setupAITools() {
+                    // PRF Analyzer
+                    const prfInput = document.getElementById('prf-input');
+                    const prfButton = document.getElementById('analyze-prf-btn');
+                    const prfOutput = document.getElementById('prf-output');
+
+                    prfButton.addEventListener('click', () => {
+                        const dilemma = prfInput.value.trim();
+                        if (!dilemma) {
+                            prfOutput.textContent = 'Please describe a dilemma first.';
+                            return;
+                        }
+                        const prompt = `You are an expert in the FAIM-QIRF philosophical framework. A user has described a dilemma. Analyze their text to provide a tentative model of their Personal Reality Framework (PRF) at this moment. Structure your response with these markdown headings: ### Beliefs, ### Rules, and ### Ontological Commitments. Under each heading, describe the conflicting elements based on their text.\n\nUser's Dilemma: "${dilemma}"`;
+                        this.callGeminiApi(prompt, prfOutput, prfButton);
+                    });
+
+                    // Scenario Generator
+                    const scenarioInput = document.getElementById('scenario-concept-input');
+                    const scenarioButton = document.getElementById('generate-scenario-btn');
+                    const scenarioOutput = document.getElementById('scenario-output');
+
+                    scenarioButton.addEventListener('click', () => {
+                        const concept = scenarioInput.value.trim();
+                        if (!concept) {
+                            scenarioOutput.textContent = 'Please enter a concept first.';
+                            return;
+                        }
+                        const prompt = `You are an expert in the FAIM-QIRF philosophical framework. Generate a novel, concise ethical dilemma that clearly illustrates the following concept: "${concept}". The scenario should be about 2-4 sentences long.`;
+                        this.callGeminiApi(prompt, scenarioOutput, scenarioButton);
+                    });
+                    
+                    // Coherence Coach
+                    const coachInput = document.getElementById('coach-input');
+                    const coachButton = document.getElementById('analyze-coherence-btn');
+                    const coachOutput = document.getElementById('coach-output');
+
+                    coachButton.addEventListener('click', () => {
+                        const prfText = coachInput.value.trim();
+                        if (!prfText) {
+                            coachOutput.classList.remove('hidden');
+                            coachOutput.textContent = 'Please paste your PRF text first.';
+                            return;
+                        }
+                        coachOutput.classList.remove('hidden');
+                        
+                        const prompt = `You are an expert in the FAIM-QIRF philosophical framework. A user has provided their Personal Reality Framework (PRF). Your task is to analyze it and provide a "Coherence Report".
+
+Follow these steps precisely:
+1.  **Analyze the PRF:** Read the user's text and evaluate it for internal consistency, clarity, and alignment across its different parts (beliefs, rules, authenticity, history, future goals).
+2.  **Estimate ATCF Scores:** Based on your analysis, assign a numerical score from 0.0 to 1.0 for each of the four ATCF components: Historical Continuity, Present Integration, Prospective Coherence, and Meta-Constructor Capacity.
+3.  **Provide Rationale:** For each score, write a brief, one-sentence justification that references specific aspects of the user's PRF.
+4.  **Generate Questions:** Identify the two lowest-scoring components. For each of these two, generate one targeted, open-ended reflective question to help the user explore the potential incoherence.
+5.  **Format the Output:** Return ONLY a single JSON object. Do not include any other text, greetings, or explanations outside of the JSON structure. The JSON object must have the following keys: "scores" (an object with the four component scores), "rationales" (an object with the four justifications), and "questions" (an object with the two reflective questions, keyed by their component name).
+
+Here is the user's PRF:
+---
+${prfText}
+---`;
+                        
+                        // We need a special handler for this API call because it returns JSON
+                        this.callAndProcessCoachApi(prompt, coachOutput, coachButton);
+                    });
+                },
+                
+                async callAndProcessCoachApi(prompt, outputElement, buttonElement) {
+                    const originalButtonText = buttonElement.innerHTML;
+                    buttonElement.disabled = true;
+                    buttonElement.innerHTML = '<div class="spinner mx-auto"></div>';
+                    outputElement.innerHTML = '<div class="flex justify-center items-center"><div class="spinner"></div><span class="ml-2">Analyzing your PRF...</span></div>';
+
+                    try {
+                        const responseText = await this.callGeminiApiForText(prompt);
+                        
+                        // The Gemini API may wrap the JSON in ```json ... ```, so we need to extract it.
+                        const jsonMatch = responseText.match(/```json\n([\s\S]*?)\n```/);
+                        const jsonString = jsonMatch ? jsonMatch[1] : responseText;
+                        
+                        const data = JSON.parse(jsonString);
+
+                        // Build the HTML report from the parsed JSON
+                        let reportHtml = `
+                            <h4 class="font-bold text-slate-800 mb-4 text-lg">Your Personalized Coherence Report</h4>
+                        `;
+                        
+                        // Rationale Section
+                        reportHtml += `<div class="mb-4">`;
+                        reportHtml += `<p><strong class="text-sky-700">Historical Continuity (Score: ${data.scores.historicalContinuity.toFixed(2)}):</strong> ${data.rationales.historicalContinuity}</p>`;
+                        reportHtml += `<p><strong class="text-sky-700">Present Integration (Score: ${data.scores.presentIntegration.toFixed(2)}):</strong> ${data.rationales.presentIntegration}</p>`;
+                        reportHtml += `<p><strong class="text-sky-700">Prospective Coherence (Score: ${data.scores.prospectiveCoherence.toFixed(2)}):</strong> ${data.rationales.prospectiveCoherence}</p>`;
+                        reportHtml += `<p><strong class="text-sky-700">Meta-Constructor Capacity (Score: ${data.scores.metaConstructorCapacity.toFixed(2)}):</strong> ${data.rationales.metaConstructorCapacity}</p>`;
+                        reportHtml += `</div>`;
+                        
+                        // Questions Section
+                        if (data.questions && Object.keys(data.questions).length > 0) {
+                            reportHtml += `<h5 class="font-bold text-slate-700 mt-6 mb-2">Reflective Questions</h5><div class="space-y-2">`;
+                            for (const key in data.questions) {
+                                reportHtml += `<div class="bg-white p-3 rounded-md border"><strong>For ${key.replace(/([A-Z])/g, ' $1').trim()}:</strong><p class="italic">${data.questions[key]}</p></div>`;
+                            }
+                            reportHtml += `</div>`;
+                        }
+
+                        outputElement.innerHTML = reportHtml;
+
+                    } catch (error) {
+                        console.error("Failed to process Coherence Coach response:", error);
+                        outputElement.textContent = 'There was an error processing the AI response. It might not be in the expected format. Please try again.';
+                    } finally {
+                        buttonElement.disabled = false;
+                        buttonElement.innerHTML = originalButtonText;
+                    }
+                },
+
+                async callGeminiApiForText(prompt) {
+                    // A simplified version of callGeminiApi that just returns the text for processing
+                    const apiKey = ""; 
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                    const payload = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
+
+                    let response;
+                    for (let i = 0; i < 3; i++) {
+                        response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        if (response.ok) break;
+                        if (response.status !== 429) break;
+                        await new Promise(res => setTimeout(res, 1000 * Math.pow(2, i)));
+                    }
+
+                    if (!response.ok) {
+                        throw new Error(`API call failed with status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    if (result.candidates && result.candidates[0].content.parts[0].text) {
+                        return result.candidates[0].content.parts[0].text;
+                    } else {
+                        throw new Error('Could not get a valid response from the AI.');
+                    }
+                },
+
+
+                setupValidationSims() {
+                    const rebusBtn = document.getElementById('run-rebus-sim');
+                    const rebusOut = document.getElementById('rebus-output');
+                    const gamingBtn = document.getElementById('run-gaming-sim');
+                    const gamingOut = document.getElementById('gaming-output');
+
+                    rebusBtn.addEventListener('click', () => {
+                        rebusBtn.disabled = true;
+                        rebusOut.textContent = 'PRF reorganizing...';
+                        setTimeout(() => {
+                            rebusOut.textContent = 'Coordination capability remains stable!';
+                            rebusBtn.disabled = false;
+                        }, 1500);
+                    });
+
+                    gamingBtn.addEventListener('click', () => {
+                        gamingBtn.disabled = true;
+                        gamingOut.textContent = 'Diversity is high, coordination is low...';
+                        setTimeout(() => {
+                            gamingOut.textContent = 'Gamer identity salient: Coordination improves!';
+                            gamingBtn.disabled = false;
+                        }, 1500);
+                    });
+                }
+            };
+
+            app.init();
+        });
+    </script>
+
+</body>
+</html>
